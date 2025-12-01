@@ -1,0 +1,50 @@
+{
+  "name": "go-test-generator",
+  "displayName": "LeetCode Go Test Generator",
+  "description": "快速生成 LeetCode Go 语言测试用例的便捷工具",
+  "version": "0.0.3",
+  "publisher": "liyunhua",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-username/leetcodeGoTest.git"
+  },
+  "icon": "icon.png",
+  "engines": {
+    "vscode": "^1.74.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onLanguage:go"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "leetcodeGoTest.generateTestCases",
+        "title": "生成 LeetCode 测试用例"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "leetcodeGoTest.generateTestCases",
+          "when": "editorLangId == go",
+          "group": "navigation"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.74.0",
+    "@types/node": "16.x",
+    "typescript": "^4.9.4"
+  }
+}
+
