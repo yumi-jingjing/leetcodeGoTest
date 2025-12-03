@@ -2,11 +2,11 @@
   "name": "go-test-generator",
   "displayName": "LeetCode Go Test Generator",
   "description": "快速生成 LeetCode Go 语言测试用例的便捷工具",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "publisher": "liyunhua",
   "repository": {
     "type": "git",
-    "url": "https://github.com/your-username/leetcodeGoTest.git"
+    "url": "https://github.com/yumi-jingjing/leetcodeGoTest.git"
   },
   "icon": "icon.png",
   "engines": {
