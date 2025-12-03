@@ -17,7 +17,9 @@ func countMajoritySubarrays(nums []int, target int) int64 {
 func sumAndMultiply(s string, queries [][]int) []int {
 
 }
+func canMakePaliQueries(s string, queries [][]int) (ans []bool) {
 
+}
 func findLongestSubarray(array []string) (ans []string) {}
 func countElements(nums []int, k int) int {
 	slices.Sort(nums)

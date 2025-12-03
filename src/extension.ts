@@ -703,6 +703,11 @@ function detectArrayElementType(arrayStr: string): string {
         return 'string';
     }
     
+    // 检查是否是布尔值
+    if (firstElement === 'true' || firstElement === 'false') {
+        return 'bool';
+    }
+    
     // 默认是 int
     return 'int';
 }

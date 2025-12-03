@@ -164,3 +164,31 @@ func Test_findLongestSubarray(t *testing.T) {
 		})
 	}
 }
+
+func Test_canMakePaliQueries(t *testing.T) {
+	type args struct {
+		s       string
+		queries [][]int
+	}
+	tests := []struct {
+		name    string
+		args    args
+		wantAns []bool
+	}{
+		{
+			name: "1",
+			args: args{
+				s:       "abcda",
+				queries: [][]int{{3, 3, 0}, {1, 2, 0}, {0, 3, 1}, {0, 3, 2}, {0, 4, 1}},
+			},
+			wantAns: []bool{true, false, false, true, true},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if gotAns := canMakePaliQueries(tt.args.s, tt.args.queries); !reflect.DeepEqual(gotAns, tt.wantAns) {
+				t.Errorf("canMakePaliQueries() = %v, want %v", gotAns, tt.wantAns)
+			}
+		})
+	}
+}
