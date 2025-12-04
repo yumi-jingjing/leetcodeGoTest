@@ -214,6 +214,7 @@ export function activate(context: vscode.ExtensionContext) {
 
 interface FunctionInfo {
     paramNames: string[];
+    paramTypes: string[]; // 参数类型，如 []int, [][]byte, string 等
     returnType: string;
     returnFieldName: string; // 返回字段名，如 want, wantAns 等
 }
@@ -296,15 +297,18 @@ function parseFunctionSignatureInRange(text: string, startLine: number, endLine:
     }
 
     const paramNames: string[] = [];
+    const paramTypes: string[] = [];
     const paramLines = argsMatch[1].trim().split('\n');
     
     for (const line of paramLines) {
         const trimmed = line.trim();
         if (trimmed) {
-            // 提取字段名，例如：nums []int -> nums
-            const fieldMatch = trimmed.match(/(\w+)\s+/);
+            // 提取字段名和类型，例如：nums []int -> nums, []int
+            // 或者：matrix [][]byte -> matrix, [][]byte
+            const fieldMatch = trimmed.match(/(\w+)\s+([\w\[\]]+)/);
             if (fieldMatch) {
                 paramNames.push(fieldMatch[1]);
+                paramTypes.push(fieldMatch[2]);
             }
         }
     }
@@ -348,7 +352,7 @@ function parseFunctionSignatureInRange(text: string, startLine: number, endLine:
         }
     }
 
-    return { paramNames, returnType, returnFieldName };
+    return { paramNames, paramTypes, returnType, returnFieldName };
 }
 
 // 分别解析输入和输出
@@ -642,14 +646,15 @@ function generateTestCaseCode(testCases: TestCase[], functionInfo: FunctionInfo,
             inputValue = inputValue.trim();
             
             // 转换数组格式：从 [1,2,3] 转换为 []int{1,2,3}
-            inputValue = convertToGoArrayFormat(inputValue, functionInfo.paramNames[j], functionInfo);
+            const paramType = functionInfo.paramTypes[j] || '';
+            inputValue = convertToGoArrayFormat(inputValue, functionInfo.paramNames[j], paramType, functionInfo);
             
             code += `\t\t\t\t${paramName}: ${inputValue},\n`;
         }
         
         code += `\t\t\t},\n`;
         // 转换输出值的格式
-        const outputValue = convertToGoArrayFormat(testCase.output.trim(), functionInfo.returnFieldName, functionInfo);
+        const outputValue = convertToGoArrayFormat(testCase.output.trim(), functionInfo.returnFieldName, functionInfo.returnType, functionInfo);
         code += `\t\t\t${functionInfo.returnFieldName}: ${outputValue},\n`;
         code += `\t\t},\n`;
     }
@@ -661,7 +666,8 @@ function generateTestCaseCode(testCases: TestCase[], functionInfo: FunctionInfo,
 // [1,2,3] -> []int{1,2,3}
 // [[1,2],[3,4]] -> [][]int{{1,2},{3,4}}
 // ["a","b"] -> []string{"a","b"}
-function convertToGoArrayFormat(value: string, paramName: string, functionInfo: FunctionInfo): string {
+// [["1","0"]] -> [][]byte{{'1','0'}} (如果类型是 [][]byte)
+function convertToGoArrayFormat(value: string, paramName: string, paramType: string, functionInfo: FunctionInfo): string {
     // 如果已经是 Go 格式（包含类型声明），直接返回
     if (value.includes('[]') && value.includes('{') && !value.startsWith('[')) {
         return value;
@@ -673,11 +679,28 @@ function convertToGoArrayFormat(value: string, paramName: string, functionInfo: 
         return value; // 不是数组，直接返回（如整数、字符串等）
     }
     
+    // 从参数类型中提取元素类型
+    // 例如：[][]byte -> byte, []string -> string, [][]int -> int
+    let expectedElementType = '';
+    if (paramType) {
+        // 提取基础类型（去掉所有的 [] 前缀）
+        const baseTypeMatch = paramType.match(/(\w+)$/);
+        if (baseTypeMatch) {
+            expectedElementType = baseTypeMatch[1];
+        }
+    }
+    
     // 检测数组元素类型（通过第一个元素判断）
-    const elementType = detectArrayElementType(trimmed);
+    let detectedElementType = detectArrayElementType(trimmed);
+    
+    // 如果参数类型是 byte，但检测到的是 string，需要特殊处理
+    // 例如：输入 [["1","0"]]，类型是 [][]byte，需要转换为 [][]byte{{'1','0'}}
+    if (expectedElementType === 'byte' && detectedElementType === 'string') {
+        detectedElementType = 'byte';
+    }
     
     // 递归转换数组
-    return convertArrayRecursive(trimmed, elementType, 0);
+    return convertArrayRecursive(trimmed, detectedElementType, 0, expectedElementType === 'byte');
 }
 
 // 检测数组元素类型
@@ -713,7 +736,8 @@ function detectArrayElementType(arrayStr: string): string {
 }
 
 // 递归转换数组
-function convertArrayRecursive(arrayStr: string, elementType: string, depth: number): string {
+// isByteType: 如果为 true，表示需要将字符串 "1" 转换为字符 '1'
+function convertArrayRecursive(arrayStr: string, elementType: string, depth: number, isByteType: boolean = false): string {
     // 移除首尾空格和括号
     let content = arrayStr.trim();
     if (!content.startsWith('[')) {
@@ -735,7 +759,7 @@ function convertArrayRecursive(arrayStr: string, elementType: string, depth: num
         const innerArrays = splitNestedArrays(content);
         const converted = innerArrays.map(arr => {
             // 递归处理内层数组，但只提取花括号内容
-            const innerResult = convertArrayRecursive(arr, elementType, depth + 1);
+            const innerResult = convertArrayRecursive(arr, elementType, depth + 1, isByteType);
             // 提取花括号内的内容（去掉类型前缀）
             const match = innerResult.match(/\{.*\}/);
             if (match) {
@@ -753,8 +777,63 @@ function convertArrayRecursive(arrayStr: string, elementType: string, depth: num
         // 一维数组：直接转换
         // depth=0 时是一维数组 []
         const typePrefix = '[]'.repeat(depth + 1) + elementType;
+        
+        // 如果需要转换为 byte 类型，将字符串 "1" 转换为字符 '1'
+        if (isByteType && elementType === 'byte') {
+            // 将字符串数组 ["1","0"] 转换为字符数组 {'1','0'}
+            const convertedContent = convertStringArrayToByteArray(content);
+            return `${typePrefix}{${convertedContent}}`;
+        }
+        
         return `${typePrefix}{${content}}`;
     }
+}
+
+// 将字符串数组转换为字符数组
+// 例如：["1","0","1"] -> '1','0','1'
+function convertStringArrayToByteArray(content: string): string {
+    const elements: string[] = [];
+    let current = '';
+    let inString = false;
+    let stringChar = '';
+    
+    for (let i = 0; i < content.length; i++) {
+        const char = content[i];
+        
+        // 处理字符串引号
+        if ((char === '"' || char === "'") && (i === 0 || content[i - 1] !== '\\')) {
+            if (!inString) {
+                // 开始字符串
+                inString = true;
+                stringChar = char;
+                current = '';
+            } else if (char === stringChar) {
+                // 结束字符串
+                inString = false;
+                // 将字符串内容转换为字符
+                if (current.length > 0) {
+                    // 取第一个字符，转换为 '1' 格式
+                    elements.push(`'${current[0]}'`);
+                }
+                current = '';
+            } else {
+                current += char;
+            }
+            continue;
+        }
+        
+        if (inString) {
+            // 在字符串内部，收集字符
+            current += char;
+        }
+    }
+    
+    // 处理最后一个字符串（如果没有闭合引号）
+    if (inString && current.length > 0) {
+        elements.push(`'${current[0]}'`);
+    }
+    
+    return elements.join(',');
 }
 
 // 分割嵌套数组（处理 [1,2], [3,4] 或 [[1,2]], [[3,4]] 等情况）

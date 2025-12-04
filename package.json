@@ -2,7 +2,7 @@
   "name": "go-test-generator",
   "displayName": "LeetCode Go Test Generator",
   "description": "快速生成 LeetCode Go 语言测试用例的便捷工具",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "publisher": "liyunhua",
   "repository": {
     "type": "git",

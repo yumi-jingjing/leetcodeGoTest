@@ -29,3 +29,11 @@ func countElements(nums []int, k int) int {
 	}
 	return len(nums[k:])
 }
+
+func maximalSquare(matrix [][]byte) int {
+
+}
+
+func maxIncreasingSubarrays(nums []int) int {
+
+}
