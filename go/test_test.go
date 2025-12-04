@@ -154,7 +154,13 @@ func Test_findLongestSubarray(t *testing.T) {
 		args    args
 		wantAns []string
 	}{
-		// TODO: Add test cases.
+		{
+			name: "1",
+			args: args{
+				array: []string{"A", "1", "B", "C", "D", "2", "3", "4", "E", "5", "F", "G", "6", "7", "H", "I", "J", "K", "L", "M"},
+			},
+			wantAns: []string{"A", "1", "B", "C", "D", "2", "3", "4", "E", "5", "F", "G", "6", "7"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
